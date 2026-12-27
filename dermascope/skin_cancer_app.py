@@ -1,5 +1,5 @@
 # ================================================================
-#  DERMASCOPE — Skin Cancer Detection App
+#  DERMASCOPE — Skin lesion classifier (research demo)
 #  Built with Streamlit + TensorFlow Lite
 #  
 #  HOW TO RUN:
@@ -33,10 +33,10 @@ import base64
 # ================================================================
 
 st.set_page_config(
-    page_title="DermaScope — AI Skin Analysis",
+    page_title="DermaScope — Skin Lesion Classifier (research demo)",
     page_icon="🔬",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"  # collapsed on phones, where it would cover the page
 )
 
 # ================================================================
@@ -182,8 +182,8 @@ html, body, [data-testid="stAppViewContainer"] {
     color: #7a7269;
 }
 
-/* ── Risk Badge ── */
-.risk-high {
+/* ── Category Badge ── */
+.category-cancer {
     display: inline-block;
     background: rgba(220, 80, 60, 0.12);
     border: 1px solid rgba(220, 80, 60, 0.35);
@@ -195,7 +195,7 @@ html, body, [data-testid="stAppViewContainer"] {
     border-radius: 2px;
     text-transform: uppercase;
 }
-.risk-medium {
+.category-precancer {
     display: inline-block;
     background: rgba(200,169,110,0.1);
     border: 1px solid rgba(200,169,110,0.3);
@@ -207,7 +207,7 @@ html, body, [data-testid="stAppViewContainer"] {
     border-radius: 2px;
     text-transform: uppercase;
 }
-.risk-low {
+.category-benign {
     display: inline-block;
     background: rgba(80, 180, 130, 0.1);
     border: 1px solid rgba(80, 180, 130, 0.3);
@@ -397,56 +397,50 @@ SAMPLES = [
 # The one sample the model misclassifies, kept as an honest miss
 SAMPLE_MISS = "ISIC_0027337.jpg"
 
-# Class info: short_name → (full_name, risk_level, description)
+# Class info: short_name → (full_name, category, description).
+# The category says what the class is, never how risky a person's lesion is.
 CLASS_INFO = {
     "mel": (
         "Melanoma",
-        "HIGH",
-        "Malignant tumor of melanocytes. Most dangerous form of skin cancer. "
-        "Requires immediate clinical evaluation."
+        "CANCER",
+        "A cancer of the pigment-making cells, and the most dangerous class here."
     ),
     "nv": (
         "Melanocytic Nevi",
-        "LOW",
-        "Common benign mole. Typically harmless but monitor for changes in "
-        "size, shape, or color over time."
+        "BENIGN",
+        "The medical name for common moles. This is the largest class in the dataset."
     ),
     "bcc": (
         "Basal Cell Carcinoma",
-        "MEDIUM",
-        "Most common form of skin cancer. Rarely spreads but requires "
-        "clinical treatment to prevent local tissue damage."
+        "CANCER",
+        "The most common form of skin cancer. It rarely spreads."
     ),
     "akiec": (
         "Actinic Keratosis",
-        "MEDIUM",
-        "Rough, scaly patch caused by sun damage. Pre-cancerous — can "
-        "progress to squamous cell carcinoma if untreated."
+        "PRECANCER",
+        "Sun-damage patches that can become cancer. The dataset groups them with very early (in situ) cancers."
     ),
     "bkl": (
         "Benign Keratosis",
-        "LOW",
-        "Non-cancerous skin growth including seborrheic keratoses and "
-        "solar lentigines. Cosmetic concern only."
+        "BENIGN",
+        "Non-cancerous growths, including seborrheic keratoses and solar lentigines."
     ),
     "df": (
         "Dermatofibroma",
-        "LOW",
-        "Benign fibrous nodule, most commonly found on the legs. "
-        "Harmless and typically requires no treatment."
+        "BENIGN",
+        "A benign, firm skin nodule, most often found on the legs."
     ),
     "vasc": (
         "Vascular Lesion",
-        "LOW",
-        "Includes cherry angiomas, angiokeratomas, and pyogenic granulomas. "
-        "Usually benign vascular proliferations."
+        "BENIGN",
+        "Growths made of blood vessels, such as cherry angiomas."
     )
 }
 
-RISK_COLORS = {
-    "HIGH":   ("#e8785e", "risk-high"),
-    "MEDIUM": ("#c8a96e", "risk-medium"),
-    "LOW":    ("#5ec49a", "risk-low"),
+CATEGORY_COLORS = {
+    "CANCER":    ("#e8785e", "category-cancer"),
+    "PRECANCER": ("#c8a96e", "category-precancer"),
+    "BENIGN":    ("#5ec49a", "category-benign"),
 }
 
 
@@ -707,9 +701,9 @@ with st.sidebar:
     """)
     st.markdown("---")
 
-    st.markdown("**Detected conditions**")
-    for short, (full, risk, _) in CLASS_INFO.items():
-        color, _ = RISK_COLORS[risk]
+    st.markdown("**The 7 classes it was trained on**")
+    for short, (full, category, _) in CLASS_INFO.items():
+        color, _ = CATEGORY_COLORS[category]
         st.markdown(
             f"<span style='color:{color}; font-family:DM Mono,monospace; "
             f"font-size:0.7rem;'>●</span> **{full}**",
@@ -737,6 +731,15 @@ st.markdown("""
     </div>
     <div class="app-subtitle">AI-Powered Skin Lesion Classification &nbsp;·&nbsp;
         HAM10000 · EfficientNetB0</div>
+</div>
+""", unsafe_allow_html=True)
+
+# ── Notice, before anyone uploads anything ──
+st.markdown("""
+<div class="disclaimer-banner" style="margin-bottom:2rem; color:#e8e4db; font-size:1rem;">
+    <strong>Research demo, not a medical tool.</strong>
+    It can’t tell you whether a spot is safe. If you’re worried about one,
+    see a dermatologist, whatever this page says.
 </div>
 """, unsafe_allow_html=True)
 
@@ -776,10 +779,10 @@ with col_upload:
         for col, (filename, diagnosis) in zip(st.columns(3),
                                               SAMPLES[row_start:row_start + 3]):
             with col:
-                st.image(os.path.join(SAMPLES_DIR, filename), use_container_width=True)
+                st.image(os.path.join(SAMPLES_DIR, filename), width='stretch')
                 st.button(diagnosis, key=f"sample_{filename}",
                           on_click=select_sample, args=(filename,),
-                          use_container_width=True)
+                          width='stretch')
                 if filename == SAMPLE_MISS:
                     st.caption("The model gets this one wrong.")
     st.caption(
@@ -791,11 +794,12 @@ with col_upload:
     uploaded_file = st.file_uploader(
         "Upload a dermatoscopic image",
         type=["jpg", "jpeg", "png"],
-        help="Use a close-up, well-lit photo of the skin lesion.",
+        help="Dermatoscope images only, such as ones from the ISIC Archive.",
         key=f"uploader_{st.session_state.get('uploader_key', 0)}",
         on_change=clear_sample,
     )
-    st.caption("Designed for dermatoscopic images (taken through a dermatoscope) only.")
+    st.caption("Dermatoscopic images (taken through a dermatoscope) only. Please don’t "
+               "use this to check your own skin: it missed about 41% of melanomas in testing.")
 
     # A selected sample goes through the same pipeline as an upload from here on
     sample = st.session_state.get("sample")
@@ -804,7 +808,7 @@ with col_upload:
     if uploaded:
         img_pil = Image.open(uploaded).convert("RGB")
         st.image(img_pil, caption="Uploaded Image" if uploaded_file else "Sample Image",
-                 use_container_width=True)
+                 width='stretch')
 
         # Image metadata
         w, h = img_pil.size
@@ -861,19 +865,19 @@ with col_result:
     elif uploaded:
         top_idx        = int(np.argmax(probs))
         top_short      = labels[str(top_idx)]
-        top_full, risk, description = CLASS_INFO[top_short]
+        top_full, category, description = CLASS_INFO[top_short]
         confidence     = float(probs[top_idx])
-        risk_color, risk_class = RISK_COLORS[risk]
+        category_color, category_class = CATEGORY_COLORS[category]
 
         # ── Primary Result Card ──
         st.markdown(f"""
         <div class="result-card">
-            <div class="result-label">Primary Diagnosis</div>
+            <div class="result-label">Model’s top match (not a diagnosis)</div>
             <div class="result-value">{top_full}</div>
             <div class="result-sub" style="margin-bottom:0.75rem;">
                 {description}
             </div>
-            <span class="{risk_class}">Risk: {risk}</span>
+            <span class="{category_class}">Class type: {category}</span>
         </div>
         """, unsafe_allow_html=True)
 
@@ -883,10 +887,10 @@ with col_result:
             <div class="result-label">Model Confidence</div>
             <div class="result-value">{confidence:.1%}</div>
             <div class="result-sub">
-                {"High confidence — model is decisive" if confidence > 0.75
-                 else "Moderate confidence — borderline case, recommend clinical review"
+                {"High score. The model can still be wrong when its score is high." if confidence > 0.75
+                 else "Medium score. The model is unsure."
                  if confidence > 0.5
-                 else "Low confidence — multiple possible diagnoses"}
+                 else "Low score. Several classes look possible to the model."}
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -924,13 +928,13 @@ if uploaded and not rejected:
     cam_col1, cam_col2, cam_col3 = st.columns(3)
 
     with cam_col1:
-        st.image(img_pil, caption="Original", use_container_width=True)
+        st.image(img_pil, caption="Original", width='stretch')
 
     with cam_col2:
         with st.spinner("Computing occlusion sensitivity..."):
             drop_map = compute_occlusion_map(input_data, top_idx)
         overlay = make_occlusion_overlay(img_pil, drop_map, alpha=0.55)
-        st.image(overlay, caption="Occlusion Sensitivity", use_container_width=True)
+        st.image(overlay, caption="Occlusion Sensitivity", width='stretch')
         st.markdown(f"""
         <p style='font-family:"DM Mono",monospace; font-size:0.75rem;
            color:#9a9089; text-align:center;'>{occlusion_summary(drop_map)}</p>
@@ -959,7 +963,7 @@ if uploaded and not rejected:
         edges_rgb = cv2.cvtColor(edges, cv2.COLOR_GRAY2RGB)
         edge_overlay = (img_cv * 0.6 + edges_rgb * 0.4).astype(np.uint8)
         st.image(Image.fromarray(edge_overlay),
-                 caption="Edge Detection", use_container_width=True)
+                 caption="Edge Detection", width='stretch')
 
     st.markdown("""
     <p style='font-size:0.78rem; color:#4a4540; margin-top:0.75rem; line-height:1.7;'>
@@ -1043,12 +1047,12 @@ if uploaded and not rejected:
     with exp_col1:
         # Build downloadable report as plain text
         report_lines = [
-            "DERMASCOPE — AI ANALYSIS REPORT",
+            "DERMASCOPE — RESEARCH DEMO OUTPUT (NOT A DIAGNOSIS)",
             "=" * 40,
-            f"Primary Diagnosis:  {top_full}",
+            f"Model top match:    {top_full}",
             f"Short Code:         {top_short}",
             f"Confidence:         {confidence:.4f} ({confidence:.1%})",
-            f"Risk Level:         {risk}",
+            f"Class type:         {category}",
             "",
             "All Class Probabilities:",
             "-" * 40,
@@ -1063,7 +1067,7 @@ if uploaded and not rejected:
             "",
             "-" * 40,
             "DISCLAIMER: For research purposes only.",
-            "Not a medical diagnosis.",
+            "Not a medical diagnosis. The model missed about 41% of melanomas in testing.",
         ]
         report_text = "\n".join(report_lines)
 

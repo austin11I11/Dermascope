@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can you beat the AI?</title>
+<meta name="description" content="A 10-picture quiz: guess which skin spots are cancer, then see what an AI model guessed and where it failed.">
+<style>
+:root{color-scheme:light;--ground:#f7a8b5;--ink:#35101a;--paper:#fff;--soft:#ffe3e7;--hit:#0b6b52;--miss:#a3122f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:auto;padding:24px max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(23px,3vw,32px);line-height:1.15;margin:0 0 10px}
+h2:focus{outline:none}
+p{margin:0 0 14px;max-width:62ch}
+#count{margin:0;font-weight:600}
+.play{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);background:var(--paper);border-radius:18px;overflow:hidden}
+.play img{display:block;width:100%;height:100%;aspect-ratio:4/3;object-fit:cover;background:var(--soft)}
+.side{padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:center}
+button{font:inherit;font-weight:650;min-height:52px;width:100%;padding:10px 18px;margin-top:10px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}
+button.main{background:var(--ink);color:#fff}
+button.main:hover{background:#5a1c2c}
+button:focus-visible,a:focus-visible{outline:3px solid var(--miss);outline-offset:3px}
+dl{margin:0 0 14px;display:grid;grid-template-columns:auto 1fr;gap:8px 16px}
+dt{font-weight:650}dd{margin:0}
+.hit{color:var(--hit);font-weight:650}.miss{color:var(--miss);font-weight:650}
+.bar{display:grid;grid-template-columns:44px 1fr 60px;gap:12px;align-items:center;font-weight:650;margin-bottom:10px}
+.bar div{height:34px;background:var(--soft);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.panel{background:var(--paper);border-radius:18px;padding:clamp(20px,4vw,44px)}
+.panel section{margin-top:32px}
+.panel button{width:auto;margin-right:10px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 14px;padding:0;margin:0;list-style:none;font-size:15px;line-height:1.35}
+.grid img{width:100%;display:block;border-radius:8px;margin-bottom:6px}
+.grid b,.grid span{display:block}
+footer{font-size:15px;padding-top:22px}
+a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:760px){.play{grid-template-columns:1fr}.play img{height:auto}.wrap{padding-top:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Can you beat the AI?</h1><p id="count"></p></header>
+<main>
+<noscript>This quiz needs JavaScript.</noscript>
+<div class="play" id="play">
+  <img id="pic" alt="">
+  <div class="side">
+    <div id="ask">
+      <h2 id="q" tabindex="-1">Is this skin spot cancer?</h2>
+      <p>These are magnified photos taken by skin clinics. Go with your gut.</p>
+      <button id="yes">Cancer or precancer</button>
+      <button id="no">Not cancer</button>
+    </div>
+    <div id="reveal" hidden>
+      <h2 id="verdict" tabindex="-1"></h2>
+      <dl><dt>Answer</dt><dd id="truth"></dd><dt>You</dt><dd id="you"></dd><dt>AI</dt><dd id="ai"></dd></dl>
+      <p id="note"></p>
+      <button class="main" id="next"></button>
+    </div>
+  </div>
+</div>
+<div class="panel" id="end" hidden>
+  <h2 id="final" tabindex="-1"></h2>
+  <div class="bar"><span>You</span><div><i id="b1"></i></div><span id="s1"></span></div>
+  <div class="bar"><span>AI</span><div><i id="b2"></i></div><span id="s2"></span></div>
+  <button class="main" id="copy">Copy my score</button><button id="again">Play again</button>
+  <p id="survey" hidden style="margin-top:16px"><a id="slink">Answer two quick questions</a> (no name needed)</p>
+  <section>
+    <h2>Why you shouldn’t trust it with your skin</h2>
+    <p>On its full test of 1,484 pictures, this AI named the right type 78% of the time. That sounds good, but it <strong>missed about 41% of melanomas</strong>, the most dangerous type here.</p>
+    <p>It can also be confidently wrong. It learned mostly from lighter skin and hasn’t been tested on darker skin.</p>
+    <p><strong>A quiz can’t teach you to check your own spots.</strong> If one is new, changing or worrying you, see a doctor.</p>
+  </section>
+  <section><h2>All 10 pictures</h2><ul class="grid" id="grid"></ul></section>
+</div>
+</main>
+<footer>
+<p>A student research project, not a medical tool. Nothing you click is saved or sent.</p>
+<p>The 10 pictures were picked by hand to cover all seven types of spot in the dataset, so scores here don’t measure how good the AI, or you, would be in real life. The AI never saw them in training. Its guess counts as right if it gets “cancer or precancer” or “not cancer” right, even if it names the wrong type.</p>
+<p>Pictures: <a href="https://doi.org/10.1038/sdata.2018.161">HAM10000</a>, Tschandl, Rosendahl and Kittler, 2018, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, compressed for the web. AI: <a href="https://github.com/austin11I11/Dermascope">DermaScope code</a>.</p>
+</footer>
+</div>
+<script src="answers.js"></script>
+<script>
+{
+// Paste an anonymous Google Form link here to show it at the end. Empty = hidden.
+const SURVEY_URL = "";
+const TYPES = {
+  mel:  ["melanoma", 1, "Melanoma is the most dangerous type in this quiz."],
+  bcc:  ["basal cell carcinoma", 1, "This is the most common skin cancer. It rarely spreads."],
+  akiec:["actinic keratosis", 1, "This is sun damage that can turn into cancer. The dataset groups it with very early cancers."],
+  nv:   ["common mole", 0, "Most pictures the AI learned from were common moles."],
+  bkl:  ["benign keratosis", 0, "These harmless growths can look a lot like melanoma."],
+  df:   ["dermatofibroma", 0, "This is a firm, non-cancerous bump, most often on the legs."],
+  vasc: ["blood vessel growth", 0, "This is made of blood vessels and isn’t cancer."]
+};
+const $ = id => document.getElementById(id);
+const group = k => TYPES[k][1];
+const word = g => g ? "Cancer or precancer" : "Not cancer";
+const mark = (el, text, ok) => { el.textContent = text + (ok ? " (right)" : " (wrong)"); el.className = ok ? "hit" : "miss"; };
+const aiRight = q => group(q.ai) === group(q.truth);
+let n = 0, picks = [];
+
+function show(moveFocus) {
+  const q = ITEMS[n];
+  $("count").textContent = `Picture ${n + 1} of ${ITEMS.length}`;
+  $("pic").src = `images/${q.id}.jpg`;
+  $("pic").alt = `Magnified skin spot, picture ${n + 1}`;
+  $("play").hidden = $("ask").hidden = false;
+  $("reveal").hidden = $("end").hidden = true;
+  if (ITEMS[n + 1]) new Image().src = `images/${ITEMS[n + 1].id}.jpg`;
+  if (moveFocus) $("q").focus();
+}
+function answer(g) {
+  const q = ITEMS[n], me = g === group(q.truth), ai = aiRight(q);
+  picks.push(g);
+  $("verdict").textContent = me && ai ? "You both got it" : me ? "You beat the AI" : ai ? "The AI got this one" : "It fooled you both";
+  $("truth").textContent = `${word(group(q.truth))}: ${TYPES[q.truth][0]}`;
+  mark($("you"), word(g), me);
+  mark($("ai"), `${word(group(q.ai))}. It said ${TYPES[q.ai][0]}, ${q.conf > 99 ? "over 99" : q.conf}% sure`, ai);
+  $("note").textContent = TYPES[q.truth][2];
+  $("next").textContent = n + 1 < ITEMS.length ? "Next picture" : "See the score";
+  $("ask").hidden = true; $("reveal").hidden = false;
+  $("verdict").focus();
+}
+function finish() {
+  const total = ITEMS.length;
+  const me = ITEMS.filter((q, i) => picks[i] === group(q.truth)).length, ai = ITEMS.filter(aiRight).length;
+  $("count").textContent = "Finished";
+  $("final").textContent = me > ai ? `You beat the AI, ${me} to ${ai}` : me === ai ? `You tied the AI at ${me}` : `The AI won, ${ai} to ${me}`;
+  $("b1").style.width = me / total * 100 + "%"; $("b2").style.width = ai / total * 100 + "%";
+  $("s1").textContent = `${me} / ${total}`; $("s2").textContent = `${ai} / ${total}`;
+  $("grid").replaceChildren(...ITEMS.map((q, i) => {
+    const li = document.createElement("li"), im = new Image(), t = document.createElement("b"), y = document.createElement("span"), a = document.createElement("span");
+    im.src = `images/${q.id}.jpg`; im.alt = "";
+    t.textContent = TYPES[q.truth][0][0].toUpperCase() + TYPES[q.truth][0].slice(1);
+    mark(y, "You", picks[i] === group(q.truth)); mark(a, "AI", aiRight(q));
+    li.append(im, t, y, a); return li;
+  }));
+  $("copy").textContent = "Copy my score";
+  $("copy").onclick = async () => {
+    const text = `I got ${me}/${total} and the AI got ${ai}/${total}. Can you beat it? ${location.href}`;
+    try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; }
+    catch { prompt("Copy this:", text); }
+  };
+  if (SURVEY_URL) { $("slink").href = SURVEY_URL; $("survey").hidden = false; }
+  $("play").hidden = true; $("end").hidden = false;
+  $("final").focus(); scrollTo(0, 0);
+}
+$("yes").onclick = () => answer(1);
+$("no").onclick = () => answer(0);
+$("next").onclick = () => { n++; n < ITEMS.length ? show(true) : finish(); };
+$("again").onclick = () => { n = 0; picks = []; show(true); };
+show(false);
+}
+</script>
+</body>
+</html>
