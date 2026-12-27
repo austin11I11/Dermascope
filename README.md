@@ -2,6 +2,8 @@
 
 A skin lesion classifier built with EfficientNetB0 and the public HAM10000 dataset, with a Streamlit app.
 
+**[Try the live app](https://dermascope-vcman29s26njwnhfcw6fkd.streamlit.app/)** (if it's asleep, press the wake button and wait a moment)
+
 **This is a research project, not a medical device. Don't use it to diagnose anything.**
 
 ## Results
